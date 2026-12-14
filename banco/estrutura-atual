@@ -1,0 +1,239 @@
+-- phpMyAdmin SQL Dump
+-- version 5.2.3
+-- https://www.phpmyadmin.net/
+--
+-- Versão do servidor: 11.8.10-MariaDB
+-- Versão do PHP: 8.4.28
+
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+START TRANSACTION;
+SET time_zone = "+00:00";
+
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+
+--
+-- Banco de dados: (seu banco)
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `anchors`
+--
+
+CREATE TABLE `anchors` (
+  `id` bigint(20) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `lat` decimal(10,8) NOT NULL,
+  `lng` decimal(11,8) NOT NULL,
+  `radius` int(11) DEFAULT 100,
+  `sound` varchar(50) DEFAULT 'beep',
+  `trigger_mode` varchar(10) DEFAULT 'exit',
+  `address` mediumtext DEFAULT NULL,
+  `color` varchar(10) DEFAULT '#4ade80',
+  `triggered` tinyint(1) DEFAULT 0,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `checklist` longtext DEFAULT NULL,
+  `user_id` bigint(20) DEFAULT NULL,
+  `schedule_mode` varchar(10) NOT NULL DEFAULT 'always',
+  `schedule_date` date DEFAULT NULL,
+  `recur_days` varchar(20) DEFAULT NULL,
+  `valid_from` date DEFAULT NULL,
+  `valid_until` date DEFAULT NULL,
+  `time_start` time DEFAULT NULL,
+  `time_end` time DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `anchor_states`
+--
+
+CREATE TABLE `anchor_states` (
+  `anchor_id` bigint(20) NOT NULL,
+  `was_inside` tinyint(4) DEFAULT 0,
+  `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `checklist_items`
+--
+
+CREATE TABLE `checklist_items` (
+  `id` bigint(20) NOT NULL,
+  `anchor_id` bigint(20) NOT NULL,
+  `text` varchar(500) NOT NULL,
+  `completed` tinyint(1) DEFAULT 0,
+  `created_at` datetime DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `history`
+--
+
+CREATE TABLE `history` (
+  `id` bigint(20) NOT NULL,
+  `type` varchar(20) NOT NULL,
+  `anchor_id` bigint(20) DEFAULT NULL,
+  `anchor_name` varchar(255) DEFAULT NULL,
+  `lat` decimal(10,8) DEFAULT NULL,
+  `lng` decimal(11,8) DEFAULT NULL,
+  `distance` int(11) DEFAULT NULL,
+  `timestamp` datetime DEFAULT current_timestamp(),
+  `user_id` bigint(20) DEFAULT NULL,
+  `utc` tinyint(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `sessions`
+--
+
+CREATE TABLE `sessions` (
+  `token_hash` char(64) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `created_at` datetime DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `settings`
+--
+
+CREATE TABLE `settings` (
+  `id` int(11) NOT NULL,
+  `notify` tinyint(1) DEFAULT 1,
+  `sound` tinyint(1) DEFAULT 1,
+  `default_radius` int(11) DEFAULT 100,
+  `map_type` varchar(20) DEFAULT 'satellite',
+  `user_id` bigint(20) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura para tabela `users`
+--
+
+CREATE TABLE `users` (
+  `id` bigint(20) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `photo_url` mediumtext DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+
+--
+-- Índices para tabelas despejadas
+--
+
+--
+-- Índices de tabela `anchors`
+--
+ALTER TABLE `anchors`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_anchors_user` (`user_id`);
+
+--
+-- Índices de tabela `anchor_states`
+--
+ALTER TABLE `anchor_states`
+  ADD PRIMARY KEY (`anchor_id`);
+
+--
+-- Índices de tabela `checklist_items`
+--
+ALTER TABLE `checklist_items`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `anchor_id` (`anchor_id`);
+
+--
+-- Índices de tabela `history`
+--
+ALTER TABLE `history`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `idx_history_user` (`user_id`);
+
+--
+-- Índices de tabela `sessions`
+--
+ALTER TABLE `sessions`
+  ADD PRIMARY KEY (`token_hash`),
+  ADD KEY `idx_sessions_user` (`user_id`);
+
+--
+-- Índices de tabela `settings`
+--
+ALTER TABLE `settings`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uniq_settings_user` (`user_id`);
+
+--
+-- Índices de tabela `users`
+--
+ALTER TABLE `users`
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `email` (`email`);
+
+--
+-- AUTO_INCREMENT para tabelas despejadas
+--
+
+--
+-- AUTO_INCREMENT de tabela `anchors`
+--
+ALTER TABLE `anchors`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1786022507708;
+
+--
+-- AUTO_INCREMENT de tabela `checklist_items`
+--
+ALTER TABLE `checklist_items`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT de tabela `history`
+--
+ALTER TABLE `history`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=49;
+
+--
+-- AUTO_INCREMENT de tabela `settings`
+--
+ALTER TABLE `settings`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+
+--
+-- AUTO_INCREMENT de tabela `users`
+--
+ALTER TABLE `users`
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
+COMMIT;
+
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
