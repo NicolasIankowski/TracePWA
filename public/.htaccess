@@ -1,0 +1,12 @@
+Options -Indexes
+RewriteEngine On
+
+# Define que estamos trabalhando dentro de /Trace/public/
+RewriteBase /Trace/public/
+
+# Se o arquivo real (app.js, css, imagens) existir AQUI, entregue-o normalmente.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Se a URL tiver "api/", redirecione para o api.php que está uma pasta ANTES (na raiz /Trace/)
+RewriteRule ^api/(.*)$ /Trace/api.php?path=$1 [QSA,L]
