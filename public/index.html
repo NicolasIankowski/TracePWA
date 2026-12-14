@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <!-- pwa.js cria o link do manifesto em memória (sem requisição) e precisa vir antes de tudo -->
+  <script src="public/pwa.js?v=5"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Trace</title>
+  <link rel="apple-touch-icon" href="public/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="256x256" href="public/favicon.png">
+  <link rel="shortcut icon" href="public/favicon.ico">
+  <meta name="apple-mobile-web-app-title" content="Trace">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0a0a;color:#fff;overflow-x:hidden;min-height:100vh}
+    .nav-bar{position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,10,0.95);backdrop-filter:blur(20px);border-top:1px solid #222;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:100}
+    .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;color:#666;font-size:11px;font-weight:600;cursor:pointer;transition:color .2s;border:none;background:none;font-family:inherit}
+    .nav-item.active{color:#4ade80}
+    .nav-item svg{width:24px;height:24px}
+    .screen{display:none;padding-bottom:90px;min-height:100vh}
+    .screen.active{display:block;animation:fadeIn .25s ease}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    .container{padding:16px;max-width:600px;margin:0 auto}
+    .card{background:#141414;border:1px solid #222;border-radius:20px;padding:20px;margin-top:16px}
+    .card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    h2{font-size:22px;margin-bottom:6px}
+    h3{font-size:16px;color:#ccc;margin-bottom:4px}
+    p.muted{color:#888;font-size:14px;margin-bottom:16px;line-height:1.5}
+    .section-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#666;margin:24px 0 8px;font-weight:700}
+    button{width:100%;padding:16px;border-radius:14px;border:none;background:#4ade80;color:#000;font-size:16px;font-weight:700;cursor:pointer;margin-top:8px;transition:all .15s;font-family:inherit}
+    button:active{transform:scale(.97)}
+    button.ghost{background:#1f1f1f;color:#fff;border:1px solid #333}
+    button.ghost:hover{background:#2a2a2a}
+    button.danger{background:#450a0a;color:#f87171}
+    button.secondary{background:#1e3a5f;color:#60a5fa}
+    button.fab{position:fixed;bottom:90px;right:20px;width:56px;height:56px;border-radius:50%;padding:0;font-size:28px;line-height:1;box-shadow:0 4px 20px rgba(0,0,0,0.5);z-index:50}
+    button:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+    .btn-row{display:flex;gap:10px}
+    .btn-row button{flex:1;margin-top:0}
+    .btn-small{padding:8px 14px;font-size:13px;border-radius:10px;width:auto;margin:0}
+    input[type="text"],input[type="password"],input[type="number"],select{width:100%;padding:14px;border-radius:12px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:16px;outline:none;margin-bottom:10px;transition:border-color .2s;font-family:inherit}
+    input:focus,select:focus{border-color:#4ade80}
+    input::placeholder{color:#555}
+    select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:40px}
+    input[type="file"]{width:100%;padding:12px;border-radius:12px;border:1px dashed #444;background:#1a1a1a;color:#888;font-size:14px;margin-bottom:10px}
+    .anchor-card{background:#141414;border:1px solid #222;border-radius:20px;padding:18px;margin-bottom:12px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+    .anchor-card:hover{border-color:#333;transform:translateY(-1px)}
+    .anchor-card:active{transform:scale(.99)}
+    .anchor-card .color-bar{position:absolute;left:0;top:0;bottom:0;width:4px}
+    .anchor-card .name{font-size:17px;font-weight:700;margin-bottom:4px;padding-left:12px}
+    .anchor-card .meta{font-size:13px;color:#666;padding-left:12px;display:flex;gap:12px;align-items:center}
+    .anchor-card .status-dot{width:8px;height:8px;border-radius:50%;background:#333}
+    .anchor-card .status-dot.inside{background:#4ade80;box-shadow:0 0 8px #4ade80}
+    .anchor-card .status-dot.outside{background:#f87171;box-shadow:0 0 8px #f87171}
+    .anchor-card .actions{display:flex;gap:8px;margin-top:12px;padding-left:12px}
+    .avatar{width:40px;height:40px;border-radius:50%;background:#1a1a1a;border:2px solid #333;overflow:hidden;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px;transition:border-color .2s}
+    .avatar:hover{border-color:#4ade80}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+    .avatar-lg{width:100px;height:100px;border-radius:50%;background:#1a1a1a;border:3px solid #333;overflow:hidden;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:40px}
+    .avatar-lg img{width:100%;height:100%;object-fit:cover}
+
+    .map-outer{position:relative;width:100%;overflow:hidden;touch-action:none}
+    #map{height:50vh;width:100%;z-index:1;background:#0a0a0a}
+    .map-resize-handle{position:absolute;bottom:0;left:0;right:0;height:18px;z-index:500;cursor:ns-resize;display:flex;align-items:center;justify-content:center}
+    .map-resize-handle::after{content:'';width:36px;height:4px;background:rgba(255,255,255,0.25);border-radius:2px;transition:background .2s}
+    .map-resize-handle:active::after{background:rgba(255,255,255,0.6)}
+    .map-control{position:absolute;z-index:500;width:38px;height:38px;border-radius:10px;border:none;background:rgba(20,20,20,0.7);backdrop-filter:blur(8px);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;padding:0}
+    .map-control:hover{background:rgba(40,40,40,0.85)}
+    .map-control:active{transform:scale(.92)}
+    .map-control svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .ctrl-fullscreen{top:12px;right:12px}
+    .ctrl-layers{top:58px;right:12px}
+    .ctrl-search{top:12px;left:12px;width:auto;padding:0 12px;gap:6px;font-size:12px;font-weight:600}
+
+    .checklist-item{display:flex;align-items:center;padding:14px 0;border-bottom:1px solid #222;animation:slideIn .3s ease}
+    @keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+    .checklist-item:last-child{border-bottom:none}
+    .checklist-item input[type="checkbox"]{width:24px;height:24px;margin-right:14px;accent-color:#4ade80;cursor:pointer;flex-shrink:0}
+    .checklist-item span{flex:1;font-size:15px;word-break:break-word}
+    .checklist-item.completed span{text-decoration:line-through;opacity:.4}
+    .checklist-item .delete-btn{width:auto;margin:0 0 0 auto;padding:6px 12px;background:transparent;color:#555;font-size:20px;border:none;cursor:pointer}
+    .empty-state{color:#555;text-align:center;padding:40px 20px}
+    .empty-state svg{margin-bottom:12px;opacity:.3}
+    #overlay{position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:1000;display:flex;flex-direction:column;justify-content:center;padding:30px;backdrop-filter:blur(10px)}
+    #overlay h1{font-size:26px;margin-bottom:8px;animation:pulse 2s infinite;text-align:center}
+    @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+    .hidden{display:none!important}
+    .item-card{background:#1a1a1a;padding:14px;border-radius:12px;margin-bottom:10px;border-left:4px solid #f87171}
+    .item-card.ok{border-color:#4ade80;color:#4ade80;text-align:center}
+    #toast-msg{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#1f1f1f;color:#fff;padding:14px 24px;border-radius:12px;border:1px solid #333;z-index:9999;font-size:14px;max-width:90%;text-align:center;line-height:1.5;box-shadow:0 10px 40px rgba(0,0,0,0.5);animation:slideUp .3s ease}
+    @keyframes slideUp{from{transform:translateX(-50%) translateY(20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+    .search-header{position:sticky;top:0;background:#0a0a0a;padding:16px;border-bottom:1px solid #222;z-index:10}
+    .search-input-wrap{position:relative}
+    .search-input-wrap input{padding-right:50px;margin-bottom:0}
+    .search-clear{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#666;font-size:20px;cursor:pointer;width:auto;padding:4px;margin:0}
+    .search-results{padding:8px 16px}
+    .search-result-item{padding:14px;border-bottom:1px solid #1a1a1a;cursor:pointer;border-radius:12px;transition:background .15s}
+    .search-result-item:hover,.search-result-item:active{background:#141414}
+    .search-result-item .name{font-size:15px;font-weight:600;color:#fff;margin-bottom:2px}
+    .search-result-item .detail{font-size:12px;color:#666}
+    .search-loading{text-align:center;padding:30px;color:#666}
+    .setting-row{display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid #222}
+    .setting-row:last-child{border-bottom:none}
+    .setting-label{font-size:15px;color:#fff}
+    .setting-desc{font-size:12px;color:#666;margin-top:2px}
+    .toggle{position:relative;width:50px;height:28px;background:#333;border-radius:14px;cursor:pointer;transition:background .2s;flex-shrink:0}
+    .toggle.on{background:#4ade80}
+    .toggle::after{content:'';position:absolute;top:2px;left:2px;width:24px;height:24px;background:#fff;border-radius:50%;transition:transform .2s}
+    .toggle.on::after{transform:translateX(22px)}
+    .history-item{padding:14px;border-bottom:1px solid #1a1a1a;display:flex;justify-content:space-between;align-items:center}
+    .history-item .time{font-size:12px;color:#666}
+    .history-item .badge{font-size:11px;padding:4px 10px;border-radius:10px;font-weight:700}
+    .badge.departure{background:#450a0a;color:#f87171}
+    .badge.return{background:#14532d;color:#4ade80}
+    .color-options{display:flex;gap:10px;margin:10px 0;flex-wrap:wrap}
+    .color-option{width:36px;height:36px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:all .2s}
+    .color-option.selected{border-color:#fff;transform:scale(1.1)}
+    .sound-preview{display:flex;align-items:center;gap:10px;margin-top:8px}
+    .sound-preview button{width:auto;padding:8px 16px;font-size:13px;margin:0}
+    .info-box{background:#1a1a1a;border:1px solid #222;border-radius:12px;padding:14px;margin:16px 0;font-size:13px;color:#888;line-height:1.6}
+    .info-box strong{color:#ccc}
+    .audio-status{font-size:12px;color:#666;margin-top:6px}
+    @media(min-width:600px) and (max-width:999px){.nav-bar{border-radius:20px 20px 0 0;margin:0 auto;max-width:600px;left:50%;transform:translateX(-50%);right:auto;width:100%}}
+    /* ===== DESKTOP (>= 1000px): site de PC com menu lateral, sem "celular emulado" ===== */
+    .sched-box{margin-bottom:10px}
+    .sched-label{display:block;font-size:12px;color:#888;margin:6px 0}
+    .sched-row{display:flex;gap:8px;align-items:center}
+    .sched-row input{margin-bottom:0}
+    .sched-hint{font-size:12px;color:#666;margin-top:6px}
+    input[type="date"],input[type="time"]{width:100%;padding:12px;border-radius:12px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:15px;outline:none;font-family:inherit;color-scheme:dark}
+    input[type="date"]:focus,input[type="time"]:focus{border-color:#4ade80}
+    .day-chips{display:flex;gap:6px;flex-wrap:wrap}
+    .day-chip{width:auto;margin:0;padding:10px 12px;font-size:13px;border-radius:10px;background:#1a1a1a;color:#aaa;border:1px solid #333}
+    .day-chip.on{background:#4ade80;color:#000;border-color:#4ade80}
+    .sched-chip{font-size:12px;color:#4ade80;background:#10241a;border-radius:8px;padding:2px 8px}
+    .sched-chip.off{color:#fbbf24;background:#2a2108}
+
+    .auth-logo{width:84px;height:84px;border-radius:20px;margin-bottom:16px}
+    .nav-brand{display:none}
+    .btn-add-desktop{display:none}
+    @media(min-width:1000px){
+      .nav-bar{top:0;bottom:0;left:0;right:auto;width:240px;height:100vh;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:24px 16px;border-top:none;border-right:1px solid #222;border-radius:0;margin:0;max-width:none;transform:none;background:#0d0d0d}
+      .nav-brand{display:flex;align-items:center;gap:12px;padding:4px 10px 22px;font-size:22px;font-weight:800;letter-spacing:.5px}
+      .nav-brand img{width:38px;height:38px;border-radius:10px}
+      .nav-item{flex:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:15px;border-radius:12px;justify-content:flex-start}
+      .nav-item:hover{background:#161616;color:#fff}
+      .nav-item.active{background:#10241a}
+      .screen{margin-left:240px;padding-bottom:40px}
+      #screen-search{margin-left:240px}
+      .container{max-width:1200px;padding:32px 48px;margin:0}
+      #anchor-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+      #anchor-list .anchor-card{margin-bottom:0}
+      button.fab{display:none}
+      .btn-add-desktop{display:inline-block;width:auto;margin:0;padding:10px 18px;font-size:14px;border-radius:12px;white-space:nowrap}
+      #screen-anchor.active{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(380px,1fr);gap:28px;padding:32px 48px;align-items:start}
+      #screen-anchor .map-outer{position:sticky;top:32px;height:calc(100vh - 64px);border-radius:20px;border:1px solid #222}
+      #screen-anchor #map{height:100%}
+      #screen-anchor .map-resize-handle{display:none}
+      #screen-anchor .container{padding:0;max-width:none}
+      #toast-msg{bottom:32px;left:calc(50% + 120px)}
+      #overlay>*{max-width:640px;margin-left:auto;margin-right:auto;width:100%}
+      /* login / cadastro: sem menu lateral, centralizados */
+      #screen-auth.active,#screen-register.active{margin-left:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:0}
+      #screen-auth .container,#screen-register .container{width:100%;max-width:440px;padding:40px}
+      #screen-auth .card,#screen-register .card{padding:28px}
+      /* configurações: cartões em 2 colunas */
+      #screen-settings .container{max-width:1100px}
+      .settings-cols{column-count:2;column-gap:28px;margin-top:8px}
+      .settings-cols>.section-title{break-after:avoid;break-inside:avoid}
+      .settings-cols>.card,.settings-cols>.info-box{break-inside:avoid}
+      /* perfil: foto à esquerda, dados à direita */
+      #screen-profile .container{max-width:980px}
+      .profile-grid{display:grid;grid-template-columns:300px 1fr;gap:0 32px;align-items:start}
+      .profile-grid>.back-btn{grid-column:1/-1;justify-self:start}
+      .profile-grid>.profile-avatar{grid-column:1;grid-row:2 / span 2;margin-bottom:0;padding:32px 16px;background:#141414;border:1px solid #222;border-radius:20px}
+      .profile-grid>.card{grid-column:2;margin-top:0!important;margin-bottom:12px}
+      /* detalhe: informações e ações à esquerda, checklist à direita */
+      #screen-detail .container{max-width:1100px}
+      .detail-grid{display:grid;grid-template-columns:minmax(300px,1fr) 1.4fr;gap:0 32px;align-items:start}
+      .detail-grid>.back-btn{grid-column:1/-1;justify-self:start}
+      .detail-grid>#detail-header{grid-column:1}
+      .detail-grid>.detail-checklist-card{grid-column:2;grid-row:2 / span 4;margin-top:0!important}
+      .detail-grid>.detail-actions,.detail-grid>.detail-test{grid-column:1}
+      #screen-history .container{max-width:900px}
+      /* busca de endereço */
+      #screen-search .search-header{padding:24px 48px}
+      #screen-search .search-input-wrap,#screen-search .btn-row{max-width:720px}
+      #screen-search .search-results{padding:8px 48px;max-width:816px}
+
+    }
+
+      /* Botão de Logout Padrão */
+.btn-logout {
+  width: 100%;
+  padding: 12px;
+  background-color: #ef4444; /* Vermelho alerta */
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+  margin-top: 12px; /* Espaço caso fique abaixo de outro botão */
+  box-shadow: 0 4px 6px rgba(239, 68, 68, 0.2);
+}
+
+.btn-logout:hover {
+  background-color: #dc2626; /* Vermelho mais escuro no hover */
+}
+
+.btn-logout:active {
+  transform: scale(0.98);
+}
+      /* Fundo escuro cobrindo a tela */
+.custom-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+/* Quando visível (removemos a classe .hidden ou controlamos por classe) */
+.custom-modal-overlay:not(.hidden) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Caixa do Modal */
+.custom-modal-card {
+  background: #ffffff;
+  width: 90%;
+  max-width: 340px;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  text-align: center;
+  transform: scale(0.95);
+  transition: transform 0.25s ease;
+}
+
+.custom-modal-overlay:not(.hidden) .custom-modal-card {
+  transform: scale(1);
+}
+
+.custom-modal-card h3 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  color: #1f2937;
+}
+
+.custom-modal-card p {
+  margin: 0 0 20px 0;
+  font-size: 14px;
+  color: #4b5563;
+  line-height: 1.4;
+}
+
+/* Botões do Modal */
+.custom-modal-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.custom-modal-buttons button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.custom-modal-buttons .btn-cancel {
+  background-color: #f3f4f6;
+  color: #374151;
+}
+
+.custom-modal-buttons .btn-cancel:hover {
+  background-color: #e5e7eb;
+}
+
+.custom-modal-buttons .btn-confirm-danger {
+  background-color: #ef4444;
+  color: #ffffff;
+}
+
+.custom-modal-buttons .btn-confirm-danger:hover {
+  background-color: #dc2626;
+}
+  </style>
+<base target="_blank">
+  <style id="calm">
+    /* Visual mais sóbrio: bordas retas, sem brilho, sem animações */
+    body{background:#0e0f11;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:0}
+    .screen.active{animation:none}
+    .card{border-radius:8px;background:#15171a;border:1px solid #26292e;box-shadow:none}
+    button,.btn-small,input,select,textarea{border-radius:6px!important;box-shadow:none!important;text-shadow:none!important}
+    button{font-weight:600;font-size:15px;padding:13px}
+    button:active{transform:none;opacity:.85}
+    button.ghost{background:transparent;border:1px solid #363a40;color:#e6e6e6}
+    button.ghost:hover{background:#1c1f23}
+    button.secondary{background:transparent;color:#e6e6e6;border:1px solid #363a40}
+    button.danger{background:transparent;color:#e5484d;border:1px solid #4a2326}
+    .section-title{text-transform:none;letter-spacing:0;font-size:13px;color:#8b9097;font-weight:600}
+    h2{font-weight:600;letter-spacing:-.01em}
+    .nav-item{font-weight:500;transition:none}
+    .nav-item.active{color:#4ade80}
+    @media(min-width:1000px){
+      .nav-bar{background:#0b0c0e!important;border-right:1px solid #26292e!important;backdrop-filter:none!important}
+      .nav-item{border-radius:6px}
+      .nav-item.active{background:#16191c!important;box-shadow:inset 2px 0 0 #4ade80}
+    }
+    #overlay{background:#0e0f11;backdrop-filter:none}
+    #overlay h1{animation:none;font-size:30px;font-weight:700}
+    .overlay-kicker{text-align:center;color:#8b9097;font-size:14px;margin:0 0 6px}
+    .anchor-card{border-radius:8px;background:#15171a;border-color:#26292e;transition:none}
+    .anchor-card::before{border-radius:0}
+    #overlay-sub{margin:0 auto 16px!important;text-align:left!important}
+    .item-card{display:flex;align-items:center;gap:12px;cursor:pointer}
+    .item-card input{width:24px;height:24px;accent-color:#4ade80;flex-shrink:0;margin:0}
+    .item-card.done span{text-decoration:line-through;opacity:.45}
+    .item-photo{width:40px;height:40px;border-radius:6px;object-fit:cover;flex-shrink:0}
+    .checklist-item .item-photo{margin-right:12px}
+    .item-card{border-radius:6px;background:#15171a;border:1px solid #26292e;border-left:3px solid #4ade80;font-size:16px}
+    .toast,#toast{border-radius:6px!important;box-shadow:none!important}
+  </style>
+</head>
+<body>
+	<!-- AUTH (LOGIN/REGISTRO) -->
+  <div id="screen-auth" class="screen">
+    <div class="container" style="padding-top:60px; text-align: center;">
+      <img src="public/icon-192.png" alt="Trace" class="auth-logo">
+      <h1 style="margin-bottom: 20px;">Entrar</h1>
+      <p class="muted">Entre para acessar suas âncoras.</p>
+      
+      <div class="card" style="text-align: left;">
+        <h3>Email</h3>
+        <input type="text" id="login-email" placeholder="seu@email.com">
+        
+        <h3 style="margin-top:16px">Senha</h3>
+        <input type="password" id="login-password" placeholder="Sua senha">
+        
+        <button onclick="submitLoginFromForm()" style="margin-top:24px">Entrar</button>
+        <button class="ghost" onclick="showScreen('register')" style="margin-top:12px">Criar conta</button>
+      </div>
+    </div>
+  </div>
+    <!-- REGISTER (NOVA CONTA) -->
+  <div id="screen-register" class="screen">
+    <div class="container" style="padding-top:60px; text-align: center;">
+      <img src="public/icon-192.png" alt="Trace" class="auth-logo">
+      <h1 style="margin-bottom: 20px;">Criar conta</h1>
+      <p class="muted">Crie sua conta para guardar suas âncoras.</p>
+      
+      <div class="card" style="text-align: left;">
+        <h3>Nome</h3>
+        <input type="text" id="reg-name" placeholder="Como quer ser chamado?">
+
+        <h3 style="margin-top:16px">Email</h3>
+        <input type="text" id="reg-email" placeholder="seu@email.com">
+        
+        <h3 style="margin-top:16px">Senha</h3>
+        <input type="password" id="reg-password" placeholder="Crie uma senha forte">
+        
+        <button onclick="submitRegisterFromForm()" style="margin-top:24px">Cadastrar</button>
+        <button class="ghost" onclick="showScreen('auth')" style="margin-top:12px">Já tenho uma conta</button>
+      </div>
+    </div>
+  </div>
+  <!-- HOME -->
+  <div id="screen-home" class="screen">
+    <div class="container" style="padding-top:20px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h2 style="margin:0">Minhas âncoras</h2>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button type="button" class="btn-add-desktop" onclick="openAddAnchor()">+ Nova âncora</button>
+          <button type="button" id="btn-install-header" class="btn-small" onclick="installApp()" style="display:none;margin:0;white-space:nowrap">Instalar</button>
+          <div class="avatar" onclick="showScreen('profile')" title="Perfil">
+            <img id="header-pfp" style="display:none">
+            <span id="header-pfp-icon"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <p class="muted">Toque em uma âncora para ver o checklist.</p>
+      <div id="anchor-list"></div>
+      <div id="home-empty" class="empty-state">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/></svg>
+        <p style="margin-top:12px">Nenhuma âncora cadastrada.</p>
+      </div>
+    </div>
+    <button class="fab" onclick="openAddAnchor()">+</button>
+  </div>
+
+  <!-- PROFILE -->
+  <div id="screen-profile" class="screen">
+    <div class="container profile-grid" style="padding-top:20px">
+      <button class="btn-small ghost back-btn" onclick="showScreen('home')" style="margin-bottom:16px">Voltar</button>
+      <div class="profile-avatar" style="text-align:center;margin-bottom:24px">
+        <div class="avatar-lg">
+          <img id="profile-pfp-img" style="display:none">
+          <span id="profile-pfp-icon"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg></span>
+        </div>
+        <input type="file" id="pfp-input" accept="image/*" style="display:none" onchange="handlePfpUpload(this)">
+        <button class="btn-small ghost" onclick="document.getElementById('pfp-input').click()" style="margin-top:12px">Alterar foto</button>
+      </div>
+      <div class="card">
+        <h3>Nome</h3>
+        <input type="text" id="profile-name" placeholder="Seu nome" value="Usuario">
+        <h3 style="margin-top:16px">Email</h3>
+        <input type="text" id="profile-email" placeholder="seu@email.com">
+        <button onclick="saveProfile()">Salvar perfil</button>
+        <button type="button" class="btn-logout" onclick="logoutUser()">Sair da conta</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <button class="ghost" onclick="showScreen('settings')">Configurações</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD/EDIT ANCHOR -->
+  <div id="screen-anchor" class="screen">
+    <div class="map-outer" id="map-outer">
+      <div id="map"></div>
+      <button class="map-control ctrl-search" onclick="openSearchScreen()">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <span>Buscar</span>
+      </button>
+      <button class="map-control ctrl-fullscreen" onclick="toggleMapFullscreen()" title="Tela cheia">
+        <svg viewBox="0 0 24 24" id="fs-icon"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <button class="map-control ctrl-layers" onclick="toggleMapType()" title="Trocar mapa">
+        <svg viewBox="0 0 24 24" id="layer-icon"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </button>
+      <div class="map-resize-handle" id="resize-handle"></div>
+    </div>
+    <div class="container">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+        <button class="btn-small ghost" onclick="useCurrentPos()" id="btn-gps">Usar minha localização</button>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Nome da âncora</h3>
+        <input type="text" id="anchor-name" placeholder="Ex: Casa, Trabalho, Academia...">
+        <h3 style="margin-top:16px">Cor</h3>
+        <div class="color-options" id="color-picker">
+          <div class="color-option selected" style="background:#4ade80" data-color="#4ade80" onclick="selectColor(this)"></div>
+          <div class="color-option" style="background:#60a5fa" data-color="#60a5fa" onclick="selectColor(this)"></div>
+          <div class="color-option" style="background:#f87171" data-color="#f87171" onclick="selectColor(this)"></div>
+          <div class="color-option" style="background:#fbbf24" data-color="#fbbf24" onclick="selectColor(this)"></div>
+          <div class="color-option" style="background:#a78bfa" data-color="#a78bfa" onclick="selectColor(this)"></div>
+          <div class="color-option" style="background:#f472b6" data-color="#f472b6" onclick="selectColor(this)"></div>
+        </div>
+        <h3 style="margin-top:16px">Raio (metros)</h3>
+        <input type="number" id="anchor-radius" value="100" min="10" max="5000">
+        <h3 style="margin-top:16px">Alerta sonoro</h3>
+        <select id="anchor-sound" onchange="onSoundChange()">
+          <option value="beep">Beep de despertador</option>
+          <option value="custom">Meu próprio áudio</option>
+        </select>
+        <h3 style="margin-top:16px">Quando alertar</h3>
+        <select id="anchor-trigger">
+          <option value="exit">Ao sair do local</option>
+          <option value="enter">Ao chegar no local</option>
+        </select>
+        <h3 style="margin-top:16px">Quando vale o alarme</h3>
+        <select id="anchor-schedule" onchange="onScheduleChange()">
+          <option value="always">Sempre (todos os dias)</option>
+          <option value="once">Somente em uma data</option>
+          <option value="weekly">Recorrente (dias da semana)</option>
+        </select>
+        <div id="sched-once" class="hidden sched-box">
+          <label class="sched-label">Data do alarme</label>
+          <div class="sched-row">
+            <input type="date" id="sched-date">
+            <button type="button" class="btn-small ghost" onclick="setSchedDate(0)">Hoje</button>
+            <button type="button" class="btn-small ghost" onclick="setSchedDate(1)">Amanhã</button>
+          </div>
+          <div class="sched-hint">Antes e depois desse dia o alarme não toca.</div>
+        </div>
+        <div id="sched-weekly" class="hidden sched-box">
+          <label class="sched-label">Repetir em</label>
+          <div class="day-chips" id="day-chips">
+            <button type="button" class="day-chip" data-day="1" onclick="toggleDay(this)">Seg</button>
+            <button type="button" class="day-chip" data-day="2" onclick="toggleDay(this)">Ter</button>
+            <button type="button" class="day-chip" data-day="3" onclick="toggleDay(this)">Qua</button>
+            <button type="button" class="day-chip" data-day="4" onclick="toggleDay(this)">Qui</button>
+            <button type="button" class="day-chip" data-day="5" onclick="toggleDay(this)">Sex</button>
+            <button type="button" class="day-chip" data-day="6" onclick="toggleDay(this)">Sáb</button>
+            <button type="button" class="day-chip" data-day="0" onclick="toggleDay(this)">Dom</button>
+          </div>
+          <div class="sched-row" style="margin-top:8px">
+            <button type="button" class="btn-small ghost" onclick="presetDays([0,1,2,3,4,5,6])">Todos os dias</button>
+            <button type="button" class="btn-small ghost" onclick="presetDays([1,2,3,4,5])">Seg a Sex</button>
+            <button type="button" class="btn-small ghost" onclick="presetDays([0,6])">Fim de semana</button>
+          </div>
+          <div class="sched-row" style="margin-top:12px">
+            <div style="flex:1"><label class="sched-label">Começa em (opcional)</label><input type="date" id="sched-from"></div>
+            <div style="flex:1"><label class="sched-label">Termina em (opcional)</label><input type="date" id="sched-until"></div>
+          </div>
+        </div>
+        <div id="sched-time" class="sched-box">
+          <label class="sched-label">Horário (opcional)</label>
+          <div class="sched-row">
+            <input type="time" id="sched-time-start" aria-label="Das">
+            <span style="color:#666">até</span>
+            <input type="time" id="sched-time-end" aria-label="Até">
+          </div>
+          <div class="sched-hint">Em branco = o dia todo. Horário de Brasília.</div>
+        </div>
+        <div id="custom-audio-box" class="hidden">
+          <input type="file" id="custom-audio-file" accept="audio/*" onchange="handleAudioUpload(this)">
+          <div class="audio-status" id="audio-status"></div>
+          <div class="sound-preview">
+            <button class="btn-small secondary" onclick="previewCustomSound()">Testar meu áudio</button>
+          </div>
+        </div>
+        <div class="sound-preview" id="beep-preview-box">
+          <button class="btn-small secondary" onclick="previewSound()">Testar Beep</button>
+        </div>
+          <!-- Seção Colapsável da Checklist -->
+<div class="checklist-collapsible-container">
+    <!-- Cabeçalho -->
+    <button type="button" class="collapsible-header" onclick="toggleChecklistMenu()">
+        <span>Adicionar itens ao checklist</span>
+        <span id="collapsible-icon">▼</span>
+    </button>
+    
+    <!-- Conteúdo -->
+    <div id="checklist-content" class="collapsible-content hidden">
+        <ul id="new-checklist-items" class="checklist-preview"></ul>
+
+        <!-- Linha Lado a Lado -->
+        <div class="add-item-row">
+            
+            <label for="item-icon-upload" class="photo-picker-box">
+                <div id="photo-placeholder" class="photo-placeholder">
+                    <!-- Ícone de câmera em código SVG puro -->
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                        <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                </div>
+                <img id="item-icon-preview" class="preview-img hidden" alt="" />
+            </label>
+            
+            <input type="file" id="item-icon-upload" accept="image/*" style="display: none;" onchange="previewItemIcon(event)" />
+            
+            <input type="text" id="new-item-text" placeholder="Ex: Trancar a porta..." class="item-input" />
+            
+            <button type="button" class="btn-add-item" onclick="addChecklistItem()">+</button>
+        </div>
+    </div>
+</div>
+        <div id="anchor-address" style="color:#555;font-size:12px;margin-top:8px;min-height:18px"></div>
+        <button class="secondary" onclick="previewReminder()" style="margin-top:12px">Pré-visualizar alerta</button>
+        <button onclick="saveAnchor()" style="margin-top:12px">Salvar âncora</button>
+        <button class="ghost" onclick="cancelAnchor()" style="margin-top:8px">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div id="screen-detail" class="screen">
+    <div class="container detail-grid" style="padding-top:20px">
+      <button class="btn-small ghost back-btn" onclick="showScreen('home')" style="margin-bottom:12px">Voltar</button>
+      <div id="detail-header"></div>
+      <div class="card detail-checklist-card" style="margin-top:16px">
+        <div class="card-header">
+          <h3>Checklist do ponto</h3>
+          <span id="detail-count" style="color:#666;font-size:13px">0 pendentes</span>
+        </div>
+        <div id="detail-checklist"></div>
+        <input type="text" id="detail-new-item" placeholder="Adicionar item..." onkeypress="if(event.key==='Enter')addDetailItem()">
+        <button onclick="addDetailItem()">Adicionar</button>
+      </div>
+      <div class="btn-row detail-actions" style="margin-top:12px">
+        <button class="ghost" onclick="uncheckAllDetail()">Limpar Checks</button>
+        <button class="danger" onclick="deleteCurrentAnchor()">Excluir âncora</button>
+      </div>
+      <button class="secondary detail-test" onclick="testAnchorExit()" style="margin-top:12px">Simular saída</button>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <div id="screen-search" class="screen">
+    <div class="search-header">
+      <div class="search-input-wrap">
+        <input type="text" id="search-input" placeholder="Digite rua, cidade, bairro..." oninput="onSearchInput()" onkeypress="if(event.key==='Enter')doSearch()">
+        <button class="search-clear" onclick="clearSearch()">×</button>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="ghost" onclick="backFromSearch()" style="padding:10px;font-size:14px">Voltar</button>
+        <button onclick="doSearch()" style="padding:10px;font-size:14px">Buscar</button>
+      </div>
+    </div>
+    <div id="search-results" class="search-results"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="screen-history" class="screen">
+    <div class="container" style="padding-top:20px">
+      <h2>Histórico</h2>
+      <p class="muted">Saídas e chegadas detectadas pelo GPS.</p>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="screen-settings" class="screen">
+    <div class="container" style="padding-top:20px">
+      <h2>Configurações</h2>
+      <p class="muted">Preferências do aplicativo.</p>
+      <div class="settings-cols">
+      <div class="section-title">Notificações</div>
+      <div class="card">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Notificações</div>
+            <div class="setting-desc">Alertar ao sair do ponto</div>
+          </div>
+          <div class="toggle on" id="toggle-notify" onclick="toggleSetting('notify')"></div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Vibração</div>
+            <div class="setting-desc">Vibrar ao alertar</div>
+          </div>
+          <div class="toggle on" id="toggle-sound" onclick="toggleSetting('sound')"></div>
+        </div>
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div>
+            <div class="setting-label">Permissão do aparelho</div>
+            <div class="setting-desc" id="notif-status">Verificando...</div>
+          </div>
+          <button type="button" class="secondary" onclick="testNotification()">Testar notificação</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Manter tela ligada</div>
+            <div class="setting-desc">Evita que o app durma enquanto estiver aberto (usa mais bateria)</div>
+          </div>
+          <div class="toggle" id="toggle-wake" onclick="toggleWakeLock()"></div>
+        </div>
+      </div>
+      <div class="section-title">Geolocalização</div>
+      <div class="card">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Raio padrão</div>
+            <div class="setting-desc">Metros ao redor do ponto central</div>
+          </div>
+          <input type="number" id="default-radius" value="100" min="10" max="5000" style="width:100px;margin:0;padding:8px 12px;text-align:center">
+        </div>
+      </div>
+      <div class="section-title" id="install-section" style="display:none">Aplicativo</div>
+      <div class="card" id="install-card" style="display:none">
+        <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div>
+            <div class="setting-label">Instalar Trace</div>
+            <div class="setting-desc" id="install-desc">Instale para abrir direto da tela inicial.</div>
+          </div>
+          <button type="button" id="btn-install" onclick="installApp()">Instalar app</button>
+        </div>
+      </div>
+      <div class="section-title">Dados</div>
+      <div class="card">
+  <button type="button" class="danger" onclick="clearLogsOnly()">
+    Limpar histórico
+  </button>
+</div>
+      <div class="info-box">
+        <strong>Trace</strong><br>
+        Marque lugares no mapa e receba o checklist quando chegar ou sair deles.
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BANNER DE INSTALAÇÃO PWA -->
+  <div id="install-banner" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:150;background:#161616;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.5)">
+    <img src="public/icon-192.png" alt="Trace" style="width:40px;height:40px;border-radius:10px">
+    <div style="flex:1;font-size:13px;line-height:1.3"><strong>Instalar Trace</strong><br><span style="color:#888">Abre em tela cheia, sem barra do navegador.</span></div>
+    <button type="button" class="btn-small" onclick="installApp()" style="margin:0">Instalar</button>
+    <button type="button" class="btn-small ghost" onclick="dismissInstallBanner()" style="margin:0;padding:8px 10px" aria-label="Fechar">×</button>
+  </div>
+
+  <!-- OVERLAY -->
+  <div id="overlay" class="hidden">
+    <p id="overlay-kicker" class="overlay-kicker"></p>
+    <h1 id="overlay-title" style="text-align:center"></h1>
+    <p class="muted" id="overlay-sub" style="font-size:16px;margin:0 0 16px;text-align:center"></p>
+    <div id="overlay-items" style="max-height:50vh;overflow-y:auto"></div>
+      <div id="aviso-checklist-container" style="display: none;">
+    <h3 class="aviso-subtitle">Não se esqueça de:</h3>
+    <ul id="aviso-checklist" class="aviso-checklist-list">
+    </ul>
+</div>
+      <style>.aviso-subtitle {
+    color: #00d26a;
+    font-size: 1.1rem;
+    margin: 15px 0 10px 0;
+}
+
+.aviso-checklist-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.aviso-checklist-list li {
+    display: flex;
+    align-items: center;
+    background-color: #2a2a2a;
+    padding: 12px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    gap: 12px;
+    border: 1px solid #333;
+}
+
+.aviso-item-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    object-fit: cover;
+    background-color: #1a1a1a;
+}
+
+.aviso-item-text {
+    flex: 1;
+    color: #fff;
+    font-size: 1rem;
+}
+
+.aviso-item-checkbox {
+    width: 28px;
+    height: 28px;
+    accent-color: #00d26a; /* Cor verde quando marcado */
+    cursor: pointer;
+}</style>
+    <button onclick="dismissOverlay()" style="margin-top:24px">Entendi</button>
+  </div>
+
+  <nav class="nav-bar">
+    <div class="nav-brand"><img src="public/icon-192.png" alt="Trace"><span>Trace</span></div>
+    <button class="nav-item active" onclick="showScreen('home')" data-screen="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Início
+    </button>
+    <button class="nav-item" onclick="showScreen('history')" data-screen="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      Histórico
+    </button>
+    <button class="nav-item" onclick="showScreen('settings')" data-screen="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Ajustes
+    </button>
+  </nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Configura a raiz da API para o JavaScript ler -->
+<script>
+    //window.API_BASE = '/Trace';
+</script>
+
+<!-- Carrega o app.js (com o ?v=1 para quebrar o cache teimoso do Cloudflare) -->
+<script src="public/app.js?v=23"></script>
+</body>
+</html>
