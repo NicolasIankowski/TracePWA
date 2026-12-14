@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redirecionando...</title>
+    
+    <!-- Redirecionamento via HTML (O "0" é o tempo de espera em segundos) -->
+    <meta http-equiv="refresh" content="0; url=public/">
+    
+    <!-- Redirecionamento via JavaScript (Garantia caso o meta falhe em navegadores antigos) -->
+    <script>
+        window.location.href = "public/";
+    </script>
+    
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        a {
+            color: #10b981;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <!-- Caso o usuário desative o redirecionamento ou o JS falhe, ele verá este link -->
+    <p>Se você não for redirecionado automaticamente, <a href="public/">clique aqui</a>.</p>
+</body>
+</html>

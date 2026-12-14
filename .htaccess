@@ -1,0 +1,57 @@
+# ============================================================
+# Trace — Root .htaccess
+# ============================================================
+php_value display_errors On
+DirectoryIndex index.php index.html
+
+# Enable Rewrite Engine
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+</IfModule>
+
+# ─── Deny access to config/ directory ───
+<IfModule mod_rewrite.c>
+    RewriteRule ^config/ - [F,L]
+</IfModule>
+
+# ─── Deny access to includes/ directory ───
+<IfModule mod_rewrite.c>
+    RewriteRule ^includes/ - [F,L]
+</IfModule>
+
+# ─── PHP Settings ───
+<IfModule mod_php7.c>
+    php_value upload_max_filesize 5M
+    php_value post_max_size 5M
+    php_value max_execution_time 30
+    php_value session.cookie_httponly 1
+</IfModule>
+
+# ─── Security Headers ───
+<IfModule mod_headers.c>
+    # Prevent MIME type sniffing
+    Header set X-Content-Type-Options "nosniff"
+
+    # Prevent clickjacking
+    Header set X-Frame-Options "SAMEORIGIN"
+
+    # Enable XSS protection
+    Header set X-XSS-Protection "1; mode=block"
+
+    # Referrer policy
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+
+    # Permissions policy
+    Header set Permissions-Policy "geolocation=(self), microphone=(), camera=()"
+</IfModule>
+
+# ─── Prevent directory listing ───
+Options -Indexes
+
+# ─── Block access to hidden files (.git, .env, etc.) ───
+<IfModule mod_rewrite.c>
+    RewriteRule (^\.|/\.) - [F,L]
+</IfModule>
+
+# ─── Default charset ───
+AddDefaultCharset UTF-8

@@ -1,0 +1,15 @@
+# Credenciais (nunca versionar)
+db.config.php
+.env
+
+# Dumps com dados reais (usuarios, localizacoes, hashes)
+if0_*.sql
+*_dump.sql
+*backup*.sql
+*.zip
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
